@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Traffic Check</title>
+  <meta name="description" content="Which way home? Live drive times for my evening commute.">
+  <meta name="theme-color" content="#f9f9f7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0d0d0d" media="(prefers-color-scheme: dark)">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Traffic">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-row">
+      <h1>Traffic Check <span class="direction">Office → Home</span></h1>
+      <div class="topbar-actions">
+        <button id="refreshBtn" class="btn" type="button" disabled>Refresh</button>
+        <button id="settingsBtn" class="btn icon-only" type="button" aria-label="Settings" title="Settings">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6a.5.5 0 0 0 .1-.6l-2-3.5a.5.5 0 0 0-.6-.2l-2.5 1a7.3 7.3 0 0 0-1.7-1l-.4-2.6a.5.5 0 0 0-.5-.5h-4a.5.5 0 0 0-.5.4l-.4 2.7a7.3 7.3 0 0 0-1.7 1l-2.5-1a.5.5 0 0 0-.6.2l-2 3.5a.5.5 0 0 0 .1.6L4.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6a.5.5 0 0 0-.1.6l2 3.5c.1.2.4.3.6.2l2.5-1c.5.4 1.1.7 1.7 1l.4 2.6c0 .3.2.5.5.5h4c.3 0 .5-.2.5-.4l.4-2.7c.6-.3 1.2-.6 1.7-1l2.5 1c.2.1.5 0 .6-.2l2-3.5a.5.5 0 0 0-.1-.6L19.4 13zM12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg>
+        </button>
+      </div>
+    </div>
+    <p id="statusText" class="status" aria-live="polite"></p>
+  </header>
+
+  <div id="banners"></div>
+
+  <main class="layout">
+    <section id="hero" class="card hero" aria-live="polite"></section>
+
+    <section id="routesCard" class="card" aria-labelledby="routesTitle" hidden>
+      <h2 id="routesTitle">Your routes</h2>
+      <ol id="routeList" class="route-list"></ol>
+      <div class="traffic-key" aria-label="Traffic colors">
+        <span><i style="background:var(--good)"></i>Clear</span>
+        <span><i style="background:var(--warning)"></i>Slow</span>
+        <span><i style="background:var(--critical)"></i>Jammed</span>
+        <span class="muted">Bars run Office → Home, left to right</span>
+      </div>
+      <p id="geomNote" class="muted small"></p>
+    </section>
+
+    <section id="mapCard" class="card map-card" hidden>
+      <div id="map"><div class="map-empty">Loading map…</div></div>
+      <div id="mapTools" class="map-tools"></div>
+    </section>
+
+    <section id="trendCard" class="card" aria-labelledby="trendTitle" hidden>
+      <h2 id="trendTitle">Drive time today <span class="muted">(minutes)</span></h2>
+      <div id="legend" class="legend"></div>
+      <div id="chart" class="chart-box"></div>
+      <details class="table-view">
+        <summary>Show readings as a table</summary>
+        <div id="table"></div>
+      </details>
+    </section>
+  </main>
+
+  <dialog id="settings" aria-labelledby="settingsTitle">
+    <form id="settingsForm" novalidate>
+      <h2 id="settingsTitle">Settings</h2>
+      <p class="note">Saved only in this browser on this device. Nothing here is uploaded to GitHub or anywhere else; it is sent only to Google with each traffic check.</p>
+
+      <fieldset>
+        <legend>Google Maps API key</legend>
+        <div class="row">
+          <input id="fKey" class="masked" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="AIza…">
+          <button id="toggleKey" class="btn" type="button">Show</button>
+        </div>
+        <p class="hint">The key needs the <b>Routes API</b> and <b>Maps JavaScript API</b> turned on. Setup steps are in the README.</p>
+      </fieldset>
+
+      <fieldset>
+        <legend>Trip</legend>
+        <label>Office (start)<input id="fOffice" type="text" autocomplete="off" placeholder="Street address or place name"></label>
+        <label>Home (destination)<input id="fHome" type="text" autocomplete="off" placeholder="Street address"></label>
+      </fieldset>
+
+      <fieldset>
+        <legend>Your routes <span class="muted">(up to 3, first is your default)</span></legend>
+        <div id="routeEditors"></div>
+        <button id="addRoute" class="btn" type="button">Add a route</button>
+        <p class="hint">Via points steer Google onto the roads you mean. Enter one per line, in driving order. Each can be an address, an intersection (“Main St &amp; 5th Ave, Springfield”), or coordinates (“47.6101,-122.3421”). In Google Maps, right-click a spot on the road and click the coordinates to copy them. Pick spots in the middle of a stretch of road, away from interchanges, so Google doesn’t snap to the wrong side of a divided highway. Leave via points empty to let Google choose.</p>
+      </fieldset>
+
+      <fieldset>
+        <legend>Auto-check schedule</legend>
+        <div class="row wrap">
+          <label class="inline">From <input id="fStart" type="time" step="300"></label>
+          <label class="inline">to <input id="fEnd" type="time" step="300"></label>
+          <label class="inline">every <input id="fInterval" type="number" min="2" max="30" step="1" inputmode="numeric"> min</label>
+        </div>
+        <div id="fDays" class="days" role="group" aria-label="Days"></div>
+        <p class="hint">Checks run only while the page is open. Outside these hours it checks once when you open it.</p>
+      </fieldset>
+
+      <fieldset>
+        <legend>Recommendation</legend>
+        <label class="inline">Stick with a higher-listed route unless another is at least <input id="fMargin" type="number" min="0" max="15" step="1" inputmode="numeric"> min faster</label>
+      </fieldset>
+
+      <fieldset>
+        <legend>Other devices</legend>
+        <button id="copyLink" class="btn" type="button">Copy setup link</button>
+        <p class="hint">Opening this link on your phone copies these settings there. The link contains your API key and addresses, so send it only to yourself.</p>
+        <button id="clearData" class="btn danger-quiet" type="button">Clear data on this device</button>
+      </fieldset>
+
+      <p id="usage" class="hint"></p>
+      <p id="settingsError" class="form-error" role="alert"></p>
+
+      <div class="actions">
+        <span class="spacer"></span>
+        <button id="cancelSettings" class="btn" type="button">Cancel</button>
+        <button class="btn primary" type="submit">Save</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>
